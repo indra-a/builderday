@@ -55,6 +55,14 @@ body::before {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
+input:focus-visible {
+  outline: none !important;
+}
+button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
 
 .mono {
   font-family: var(--font-mono), ui-monospace, Menlo, monospace;
