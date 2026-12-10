@@ -54,8 +54,7 @@ export function QuestionForm({ fact, onLock }: { fact: Fact; onLock: (g: Guess) 
         </div>
         <h1 className="text-2xl font-bold leading-snug tracking-tight">{fact.question}</h1>
         <p className="text-muted">
-          Answer in <span className="font-semibold text-text">{fact.unit}</span>
-          {fact.year ? <span className="num"> (as of {fact.year})</span> : null}. Give a range you are 90% sure contains the truth.
+          {fact.year ? <span className="num">Figure as of {fact.year}. </span> : null}Give a range you are 90% sure contains the truth.
         </p>
       </div>
 
