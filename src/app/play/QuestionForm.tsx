@@ -64,20 +64,20 @@ export function QuestionForm({ fact, onLock }: { fact: Fact; onLock: (g: Guess) 
           <label htmlFor="low" className="mb-1.5 block text-sm font-medium">
             Low
           </label>
-          <input id="low" inputMode="decimal" autoComplete="off" placeholder="e.g. 500" value={low} onChange={(e) => setLow(e.target.value)} className={field} aria-describedby="hint" />
+          <input id="low" inputMode="decimal" autoComplete="off" placeholder="e.g. 500" value={low} onChange={(e) => { setLow(e.target.value); setError(null); }} className={field} aria-describedby="hint" />
         </div>
         <div>
           <label htmlFor="high" className="mb-1.5 block text-sm font-medium">
             High
           </label>
-          <input id="high" inputMode="decimal" autoComplete="off" placeholder="e.g. 2k" value={high} onChange={(e) => setHigh(e.target.value)} className={field} aria-describedby="hint" />
+          <input id="high" inputMode="decimal" autoComplete="off" placeholder="e.g. 2k" value={high} onChange={(e) => { setHigh(e.target.value); setError(null); }} className={field} aria-describedby="hint" />
         </div>
       </div>
       <div>
         <label htmlFor="point" className="mb-1.5 block text-sm font-medium">
           Best guess <span className="font-normal text-muted">(optional)</span>
         </label>
-        <input id="point" inputMode="decimal" autoComplete="off" value={point} onChange={(e) => setPoint(e.target.value)} className={field} aria-describedby="hint" />
+        <input id="point" inputMode="decimal" autoComplete="off" value={point} onChange={(e) => { setPoint(e.target.value); setError(null); }} className={field} aria-describedby="hint" />
         <p className="mt-1.5 text-sm text-muted">Must sit inside your range. Worth up to 40% of the score.</p>
       </div>
 

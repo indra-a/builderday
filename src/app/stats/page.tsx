@@ -182,7 +182,7 @@ function Gauge({ ratePct, muted }: { ratePct: number; muted: boolean }) {
   return (
     <div>
       <div className="relative pt-6">
-        <div className="absolute top-0 text-xs font-semibold text-text" style={{ left: `${TARGET}%`, transform: 'translateX(-50%)' }}>
+        <div className="absolute top-0 whitespace-nowrap text-xs font-semibold text-text" style={{ left: `${TARGET}%`, transform: 'translateX(-80%)' }}>
           Target {TARGET}%
         </div>
         <div className="relative h-5 rounded-full bg-surface-2" role="img" aria-label={`Your hit rate is ${ratePct}%. The target is ${TARGET}%.`}>
