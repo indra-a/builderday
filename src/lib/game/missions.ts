@@ -52,15 +52,6 @@ export type AttemptRow = {
   created_at: string;
 };
 
-export async function fetchAttemptRows(supabase: SupabaseClient | null, userId: string): Promise<AttemptRow[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('attempts')
-    .select('mission_id, stars, estimate, error_pct, created_at')
-    .eq('user_id', userId);
-  return error || !data ? [] : (data as AttemptRow[]);
-}
-
 export function toBadgeAttempts(rows: AttemptRow[], missions: Mission[]): BadgeAttempt[] {
   const byId = new Map(missions.map((m) => [m.id, m]));
   const out: BadgeAttempt[] = [];
@@ -81,8 +72,3 @@ export function toBadgeAttempts(rows: AttemptRow[], missions: Mission[]): BadgeA
   return out;
 }
 
-export async function fetchEarnedBadgeIds(supabase: SupabaseClient | null, userId: string): Promise<string[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase.from('user_badges').select('badge_id').eq('user_id', userId);
-  return error || !data ? [] : (data as { badge_id: string }[]).map((r) => r.badge_id);
-}

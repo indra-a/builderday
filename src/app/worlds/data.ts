@@ -1,8 +1,8 @@
 import type { Mission, Profile } from "@/lib/types";
-import { createClient } from "@/lib/supabase/server";
-import { getProfile } from "@/lib/supabase/profile";
+import { createClient } from "@/lib/supabase/client";
 import { bestStarsFromAttempts, buildWorlds } from "@/lib/game";
-import { fetchAttemptRows, fetchEarnedBadgeIds, fetchMissions } from "@/lib/game/missions";
+import { fetchMissions } from "@/lib/game/missions";
+import { loadProgress, playerProfile } from "@/lib/game/progress";
 
 export type MissionView = {
   mission: Mission;
@@ -51,14 +51,12 @@ const ICON_EMOJI: Record<string, string> = {
   star: "⭐",
 };
 
-const GUEST: Profile = { id: "", nickname: "Guest", avatar: "🙂", xp: 0, level: 1 };
-
+// Client-side only (reads localStorage progress; missions come from Supabase).
 export async function getWorldsView(): Promise<WorldsView> {
-  const supabase = await createClient();
-  const profile = (await getProfile()) ?? GUEST;
+  const supabase = createClient();
+  const progress = loadProgress();
   const missions = await fetchMissions(supabase);
-  const rows = profile.id ? await fetchAttemptRows(supabase, profile.id) : [];
-  const best = bestStarsFromAttempts(rows.map((r) => ({ missionId: r.mission_id, stars: r.stars })));
+  const best = bestStarsFromAttempts(progress.attempts.map((r) => ({ missionId: r.mission_id, stars: r.stars })));
   const worlds = buildWorlds(missions, best).map((w): WorldView => ({
     name: w.name,
     order: w.order,
@@ -73,16 +71,15 @@ export async function getWorldsView(): Promise<WorldsView> {
       locked: w.locked,
     })),
   }));
-  return { profile, worlds };
+  return { profile: playerProfile(progress), worlds };
 }
 
 export async function getBadgesView(): Promise<BadgeView[]> {
-  const supabase = await createClient();
+  const supabase = createClient();
   if (!supabase) return [];
-  const profile = await getProfile();
   const { data, error } = await supabase.from("badges").select("id, title, description, icon").order("id");
   if (error || !data) return [];
-  const earned = new Set(profile ? await fetchEarnedBadgeIds(supabase, profile.id) : []);
+  const earned = new Set(loadProgress().badges);
   return (data as { id: string; title: string; description: string; icon: string }[]).map((b) => ({
     id: b.id,
     title: b.title,

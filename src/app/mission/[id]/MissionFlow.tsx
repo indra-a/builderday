@@ -4,17 +4,15 @@ import Link from "next/link";
 import MeasureStage from "@/components/camera/MeasureStage";
 import { Button, Card, LinkButton, StarRating, XpBar } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
-import type { Calibration, Mission, Profile } from "@/lib/types";
+import type { Calibration, Mission } from "@/lib/types";
 import {
   bestStarsFromAttempts,
   isMissionUnlocked,
   nextMission,
   unitLabel,
 } from "@/lib/game";
-import {
-  fetchAttemptRows,
-  fetchMissions,
-} from "@/lib/game/missions";
+import { fetchMissions } from "@/lib/game/missions";
+import { loadProgress } from "@/lib/game/progress";
 import { finishAttempt, type AttemptResult } from "@/lib/game/persist";
 
 type Step = "loading" | "missing" | "locked" | "brief" | "estimate" | "calibrate" | "measure" | "saving" | "result";
@@ -43,7 +41,6 @@ export default function MissionFlow({ id }: { id: string }) {
   const [step, setStep] = useState<Step>("loading");
   const [mission, setMission] = useState<Mission | null>(null);
   const [all, setAll] = useState<Mission[]>([]);
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [estimateText, setEstimateText] = useState("");
   const [estimate, setEstimate] = useState<number | null>(null);
   const [cal, setCal] = useState<Calibration | null>(null);
@@ -56,30 +53,16 @@ export default function MissionFlow({ id }: { id: string }) {
     (async () => {
       const supabase = createClient();
       const missions = await fetchMissions(supabase);
-      let prof: Profile | null = null;
-      let best = {};
-      if (supabase) {
-        const user = (await supabase.auth.getUser()).data.user;
-        if (user) {
-          const { data } = await supabase
-            .from("profiles")
-            .select("id, nickname, avatar, xp, level")
-            .eq("id", user.id)
-            .maybeSingle();
-          prof = (data as Profile | null) ?? null;
-          best = bestStarsFromAttempts(
-            (await fetchAttemptRows(supabase, user.id)).map((r) => ({ missionId: r.mission_id, stars: r.stars })),
-          );
-        }
-      }
+      const best = bestStarsFromAttempts(
+        loadProgress().attempts.map((r) => ({ missionId: r.mission_id, stars: r.stars })),
+      );
       if (cancelled) return;
       const m = missions.find((x) => x.id === id) ?? null;
       setAll(missions);
-      setProfile(prof);
       setCal(loadCalibration());
       setMission(m);
       if (!m) setStep("missing");
-      else if (prof && !isMissionUnlocked(missions, best, id)) setStep("locked");
+      else if (!isMissionUnlocked(missions, best, id)) setStep("locked");
       else setStep("brief");
     })();
     return () => {
@@ -102,24 +85,25 @@ export default function MissionFlow({ id }: { id: string }) {
   }, []);
 
   const handleResult = useCallback(
-    async (value: number, snapshot: Blob | null) => {
+    async (value: number) => {
       if (!mission || submitting.current) return;
       submitting.current = true;
       setStep("saving");
-      const supabase = createClient();
-      const res = await finishAttempt({ supabase, profile, mission, engineValue: value, estimate, snapshot });
-      if (res.newBadges.length > 0 && supabase) {
-        const { data } = await supabase.from("badges").select("id, title").in("id", res.newBadges);
+      const res = finishAttempt({ mission, missions: all, engineValue: value, estimate });
+      if (res.newBadges.length > 0) {
+        const supabase = createClient();
+        const { data } = supabase
+          ? await supabase.from("badges").select("id, title").in("id", res.newBadges)
+          : { data: null };
         const names: Record<string, string> = {};
         (data as { id: string; title: string }[] | null)?.forEach((b) => (names[b.id] = b.title));
         setBadgeNames(names);
       }
-      if (res.saved) setProfile(res.profile);
       setResult(res);
       setStep("result");
       submitting.current = false;
     },
-    [mission, profile, estimate],
+    [mission, all, estimate],
   );
 
   const retry = () => {

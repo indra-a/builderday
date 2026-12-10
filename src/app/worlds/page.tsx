@@ -1,10 +1,23 @@
-import { Suspense } from "react";
+"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Avatar, MissionNode, WorldCard, XpBar } from "@/components/ui";
-import { getWorldsView } from "./data";
+import { getWorldsView, type WorldsView } from "./data";
 
-async function WorldsContent() {
-  const { profile, worlds } = await getWorldsView();
+export default function WorldsPage() {
+  const [view, setView] = useState<WorldsView | null>(null);
+  useEffect(() => {
+    getWorldsView().then(setView);
+  }, []);
+  if (!view)
+    return <main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your worlds…</main>;
+  const { profile, worlds } = view;
+  if (worlds.length === 0)
+    return (
+      <main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">
+        Could not load missions. Check your internet and try again.
+      </main>
+    );
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-10 pt-4">
       <header className="flex items-center gap-3 rounded-3xl bg-white p-3 shadow-[0_4px_0_var(--color-ink-100)] border-2 border-ink-100">
@@ -51,13 +64,5 @@ async function WorldsContent() {
         ))}
       </div>
     </main>
-  );
-}
-
-export default function WorldsPage() {
-  return (
-    <Suspense fallback={<main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your worlds…</main>}>
-      <WorldsContent />
-    </Suspense>
   );
 }

@@ -3,6 +3,7 @@
 A mobile-first web app where kids point their phone camera at real objects and do hands-on math (length, angle, area) through game missions.
 
 - **Stack:** Next.js (App Router) + TypeScript + Tailwind, Supabase (anonymous auth, Postgres + RLS, Storage), hosted on Vercel.
+- **No accounts:** progress is stored in the browser (localStorage); Supabase serves missions and badges (public read-only). Sign-in was removed to keep it simple.
 - **Audience:** middle school (about ages 10-13). Playful, bright, short sessions.
 - **Supabase project URL:** https://bitkivfjifeaspbvigcz.supabase.co
 - **Secrets:** only in `.env.local` (git-ignored) and Vercel env vars. Never commit or print them.

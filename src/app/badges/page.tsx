@@ -1,10 +1,16 @@
-import { Suspense } from "react";
+"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
-import { getBadgesView } from "../worlds/data";
+import { getBadgesView, type BadgeView } from "../worlds/data";
 
-async function BadgesContent() {
-  const badges = await getBadgesView();
+export default function BadgesPage() {
+  const [badges, setBadges] = useState<BadgeView[] | null>(null);
+  useEffect(() => {
+    getBadgesView().then(setBadges);
+  }, []);
+  if (!badges)
+    return <main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your badges…</main>;
   const earned = badges.filter((b) => b.earned).length;
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-10 pt-4">
@@ -24,13 +30,5 @@ async function BadgesContent() {
         ))}
       </div>
     </main>
-  );
-}
-
-export default function BadgesPage() {
-  return (
-    <Suspense fallback={<main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your badges…</main>}>
-      <BadgesContent />
-    </Suspense>
   );
 }
