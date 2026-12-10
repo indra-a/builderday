@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import {
@@ -8,22 +9,37 @@ import {
   dateKey,
   pickDaily,
   pickPractice,
-  scoreGuess,
+  pointScore,
   type Fact,
-  type Guess,
   type HistoryEntry,
 } from '@/lib/ballpark';
 import { addHistory, getDeviceId, useHistory } from '@/lib/ballpark/storage';
 import { fetchCrowdStats, submitGuess, type CrowdStats } from '@/lib/ballpark/remote';
 import { createClient } from '@/lib/supabase/client';
-import { ErrorState, PageSkeleton } from '@/components/ui';
+import { Loading } from '@/components/ui';
 import { useFacts } from '@/components/useFacts';
-import { QuestionForm } from './QuestionForm';
+import { Question } from './Question';
 import { Reveal } from './Reveal';
 import { Summary } from './Summary';
 
 type Mode = 'daily' | 'practice';
 type Phase = 'ask' | 'reveal' | 'summary';
+
+function Shell({ progress, children }: { progress?: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col px-6">
+      <header className="flex items-center justify-between pt-4">
+        <Link href="/" className="mono -ml-2 flex min-h-11 items-center px-2 text-muted hover:text-ink">
+          Ballpark
+        </Link>
+        <span className="mono num text-muted" aria-label={progress ? `Question ${progress.replace('/', 'of')}` : undefined}>
+          {progress}
+        </span>
+      </header>
+      <main className="flex flex-1 flex-col justify-center pb-20 pt-6">{children}</main>
+    </div>
+  );
+}
 
 export default function Play() {
   const params = useSearchParams();
@@ -32,9 +48,26 @@ export default function Play() {
   const { state, retry } = useFacts();
 
   if (state.status === 'error') {
-    return <ErrorState message="We couldn't load today's questions. Check your connection and try again." onRetry={retry} />;
+    return (
+      <Shell>
+        <p role="alert" className="text-[1.75rem] leading-tight">
+          Couldn&rsquo;t load the questions.
+        </p>
+        <div className="mt-4">
+          <button type="button" onClick={retry} className="link">
+            Try again
+          </button>
+        </div>
+      </Shell>
+    );
   }
-  if (state.status === 'loading' || history === null) return <PageSkeleton label="Loading questions" />;
+  if (state.status === 'loading' || history === null) {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
   return <Session key={mode} mode={mode} facts={state.facts} initialHistory={history} />;
 }
 
@@ -58,78 +91,84 @@ function Session({ mode, facts, initialHistory }: { mode: Mode; facts: Fact[]; i
   });
   const [phase, setPhase] = useState<Phase>(idx >= questions.length ? 'summary' : 'ask');
   const [crowd, setCrowd] = useState<Record<string, CrowdStats | null>>({});
+  const [leaving, setLeaving] = useState(false);
 
   const fact = questions[idx];
 
-  function lock(g: Guess) {
-    const r = scoreGuess(g, fact.answer);
+  function guess(g: number) {
+    const score = pointScore(g, fact.answer);
+    const hit = score >= 50;
     const entry: HistoryEntry = {
       factId: fact.id,
       category: fact.category,
-      low: g.low,
-      high: g.high,
-      point: g.point,
+      low: g,
+      high: g,
+      point: g,
       answer: fact.answer,
-      score: r.total,
-      hit: r.hit,
+      score,
+      hit,
       date: today,
       mode,
     };
     addHistory(entry);
     setAnswered((a) => ({ ...a, [fact.id]: entry }));
-    setPhase('reveal');
-    // Fire and forget: never block the UI on the network.
+    // Swap with a short fade so the screen doesn't jump.
+    setLeaving(true);
+    setTimeout(() => {
+      setPhase('reveal');
+      setLeaving(false);
+    }, 220);
+    // Fire and forget: never block the UI on the network. The DB needs high >= low.
     const supabase = createClient();
-    void submitGuess(supabase, { factId: fact.id, deviceId: getDeviceId(), guess: g, score: r.total, hit: r.hit })
+    void submitGuess(supabase, { factId: fact.id, deviceId: getDeviceId(), guess: { low: g, high: g, point: g }, score, hit })
       .catch(() => false)
-      .then(() => fetchCrowdStats(supabase, fact.id, r.total))
+      .then(() => fetchCrowdStats(supabase, fact.id, score))
       .catch(() => null)
       .then((s) => setCrowd((c) => ({ ...c, [fact.id]: s })));
   }
 
   function next() {
-    if (idx + 1 >= questions.length) {
-      setPhase('summary');
-    } else {
-      setIdx(idx + 1);
-      setPhase('ask');
-    }
+    setLeaving(true);
+    setTimeout(() => {
+      if (idx + 1 >= questions.length) {
+        setPhase('summary');
+      } else {
+        setIdx(idx + 1);
+        setPhase('ask');
+      }
+      setLeaving(false);
+    }, 220);
   }
 
   if (phase === 'summary') {
-    const results = questions.map((q) => answered[q.id]).filter((e): e is HistoryEntry => Boolean(e));
-    return <Summary mode={mode} dateKey={today} entries={results} />;
+    const scores = questions.map((q) => answered[q.id]).filter((e): e is HistoryEntry => Boolean(e)).map((e) => e.score);
+    return (
+      <Shell>
+        <div className={leaving ? 'leaving' : ''}>
+          <Summary mode={mode} dateKey={today} scores={scores} />
+        </div>
+      </Shell>
+    );
   }
 
   const entry = answered[fact.id];
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between text-sm text-muted">
-        <span className="num" aria-live="polite">
-          {mode === 'daily' ? 'Daily' : 'Practice'} · Question {idx + 1} of {questions.length}
-        </span>
-        <div className="flex gap-1.5" aria-hidden>
-          {questions.map((q, i) => (
-            <span
-              key={q.id}
-              className={`h-1.5 w-6 rounded-full ${i < idx || (i === idx && phase === 'reveal') ? 'bg-accent' : i === idx ? 'bg-text' : 'bg-line'}`}
-            />
-          ))}
-        </div>
+    <Shell progress={`${idx + 1} / ${questions.length}`}>
+      <div className={leaving ? 'leaving' : ''}>
+        {phase === 'ask' || !entry ? (
+          <Question key={fact.id} fact={fact} onGuess={guess} />
+        ) : (
+          <Reveal
+            key={fact.id}
+            fact={fact}
+            guess={entry.point ?? entry.low}
+            score={entry.score}
+            crowd={crowd[fact.id]}
+            isLast={idx + 1 >= questions.length}
+            onNext={next}
+          />
+        )}
       </div>
-      {phase === 'ask' || !entry ? (
-        <QuestionForm key={fact.id} fact={fact} onLock={lock} />
-      ) : (
-        <Reveal
-          key={fact.id}
-          fact={fact}
-          entry={entry}
-          crowd={crowd[fact.id]}
-          crowdLoaded={fact.id in crowd}
-          isLast={idx + 1 >= questions.length}
-          onNext={next}
-        />
-      )}
-    </div>
+    </Shell>
   );
 }

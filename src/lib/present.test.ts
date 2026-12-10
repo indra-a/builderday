@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatFactor, guessSentence, logDomain, logPosition, maxRangeScore, rangeWidth } from './present';
+import {
+  buildShareText,
+  countValue,
+  easeOutCubic,
+  formatFactor,
+  logDomain,
+  logPosition,
+  scoreTone,
+  verdictLine,
+} from './present';
 
 describe('log scale', () => {
   it('maps domain edges to 0 and 1 and is monotonic', () => {
@@ -24,23 +33,45 @@ describe('log scale', () => {
   });
 });
 
-describe('helpers', () => {
-  it('range width', () => {
-    expect(rangeWidth(10, 32)).toBeCloseTo(3.2);
-    expect(rangeWidth(0, 5)).toBeNull();
-    expect(rangeWidth(5, 1)).toBeNull();
-  });
+describe('verdict', () => {
   it('formats factors', () => {
     expect(formatFactor(3.24)).toBe('3.2x');
     expect(formatFactor(48.6)).toBe('49x');
   });
-  it('max range score', () => {
-    expect(maxRangeScore(10)).toBe(67);
-    expect(maxRangeScore(1)).toBe(100);
+  it('words the verdict', () => {
+    expect(verdictLine(10, 23)).toBe('2.3x too low.');
+    expect(verdictLine(500, 100)).toBe('5x too high.');
+    expect(verdictLine(100, 100)).toBe('Spot on.');
+    expect(verdictLine(102, 100)).toBe('Spot on.');
+    expect(verdictLine(1, 100)).toBe('100x too low.');
   });
-  it('sentences', () => {
-    expect(guessSentence({ low: 1, high: 100, point: 10 }, 32)).toBe('Your best guess was 3.2x too low.');
-    expect(guessSentence({ low: 10, high: 1000, point: null }, 10)).toBe('The centre of your range was 10x too high.');
-    expect(guessSentence({ low: 1, high: 100, point: 10 }, 10)).toMatch(/almost exactly/);
+});
+
+describe('count-up', () => {
+  it('eases out from 0 to 1', () => {
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+    expect(easeOutCubic(0.5)).toBeGreaterThan(0.5);
+    expect(easeOutCubic(2)).toBe(1);
+  });
+  it('lands exactly on target', () => {
+    expect(countValue(342, 0, 1200)).toBe(0);
+    expect(countValue(342, 600, 1200)).toBeGreaterThan(171);
+    expect(countValue(342, 1200, 1200)).toBe(342);
+    expect(countValue(342, 5000, 1200)).toBe(342);
+    expect(countValue(7, 10, 0)).toBe(7);
+  });
+});
+
+describe('share', () => {
+  it('tones', () => {
+    expect(scoreTone(90)).toBe('good');
+    expect(scoreTone(50)).toBe('ok');
+    expect(scoreTone(10)).toBe('miss');
+  });
+  it('builds text', () => {
+    expect(buildShareText('2026-01-02', [90, 50, 10], 'https://x.y')).toBe(
+      'Ballpark 2026-01-02\n🟩🟨🟥\n150/300\nhttps://x.y',
+    );
   });
 });

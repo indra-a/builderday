@@ -1,70 +1,178 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0d0f14;
-  --surface: #161a22;
-  --surface-2: #1e232e;
-  --line: #2a3140;
-  --text: #eef0f4;
-  --muted: #a0a9b8;
-  --accent: #f4b740;
-  --accent-ink: #1a1305;
-  --hit: #4ade80;
-  --miss: #f87171;
-  color-scheme: dark;
+  --paper: #f5f1e8;
+  --ink: #141414;
+  --muted: #6b665c;
+  --rule: #cfc8b8;
+  --accent: #e4411b;
+  --good: #3f7d4e;
+  --ok: #d9a92e;
+  --miss: #b5412a;
 }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-line: var(--line);
-  --color-text: var(--text);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-rule: var(--rule);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-hit: var(--hit);
-  --color-miss: var(--miss);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-mono), ui-monospace, Menlo, monospace;
 }
 
 html {
-  background: var(--bg);
+  background: var(--paper);
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  font-size: 17px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 18px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
+/* Barely-there paper grain. One tiny inline SVG, no network request. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
 }
 
+.mono {
+  font-family: var(--font-mono), ui-monospace, Menlo, monospace;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.num {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Plain ink rectangle. Press sinks it; hover turns it vermillion. */
+.btn {
+  display: inline-flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.375rem;
+  line-height: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.12s ease;
+}
+.btn:hover {
+  background: var(--accent);
+}
+.btn:active {
+  transform: translateY(2px) scale(0.985);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+  transition: text-decoration-thickness 0.15s ease;
+}
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- animation ---------- */
+
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(0.6em); }
   to { opacity: 1; transform: none; }
 }
-@keyframes pulse-soft {
-  0%, 100% { opacity: 0.5; }
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes drop {
+  0% { opacity: 0; transform: translate(-50%, -22px); }
+  70% { opacity: 1; transform: translate(-50%, 3px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  65% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes blink {
+  0%, 100% { opacity: 0.25; }
   50% { opacity: 1; }
 }
-.animate-rise { animation: rise 0.35s ease-out both; }
-.animate-pulse-soft { animation: pulse-soft 1.4s ease-in-out infinite; }
+
+.rise { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fade { animation: fade 0.6s ease both; }
+.drop { animation: drop 0.5s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+.pop { animation: pop 0.45s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+.blink { animation: blink 1.4s ease-in-out infinite; }
+
+/* Outgoing question fades and lifts away. */
+.leaving {
+  opacity: 0;
+  transform: translateY(-0.5em);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+/* Input underline: a thin rule, with an ink rule that grows from the left on focus. */
+.field {
+  position: relative;
+  border-bottom: 1px solid var(--rule);
+}
+.field::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.field:focus-within::after {
+  transform: scaleX(1);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

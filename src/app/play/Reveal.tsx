@@ -1,102 +1,109 @@
 'use client';
 
-import { formatNumber, formatValue, scoreGuess, type Fact, type HistoryEntry } from '@/lib/ballpark';
+import { useEffect, useRef, useState } from 'react';
+import { formatNumber } from '@/lib/ballpark';
+import type { Fact } from '@/lib/ballpark';
 import type { CrowdStats } from '@/lib/ballpark/remote';
-import { guessSentence } from '@/lib/present';
-import { RangeBar } from '@/components/RangeBar';
-import { Card, btnPrimary } from '@/components/ui';
+import { logDomain, logPosition, verdictLine } from '@/lib/present';
+import { prefersReducedMotion, useCountUp } from '@/components/useCountUp';
 
-type Props = {
+const COUNT_DELAY = 150;
+const COUNT_MS = 1200;
+
+export function Reveal({
+  fact,
+  guess,
+  score,
+  crowd,
+  isLast,
+  onNext,
+}: {
   fact: Fact;
-  entry: HistoryEntry;
+  guess: number;
+  score: number;
   crowd: CrowdStats | null | undefined;
-  crowdLoaded: boolean;
   isLast: boolean;
   onNext: () => void;
-};
+}) {
+  const shownAnswer = useCountUp(fact.answer, COUNT_MS, COUNT_DELAY);
+  const shownScore = Math.round(useCountUp(score, 900, 1650));
+  const btn = useRef<HTMLButtonElement>(null);
+  const born = useRef(0);
+  const [placed, setPlaced] = useState(() => prefersReducedMotion());
 
-export function Reveal({ fact, entry, crowd, crowdLoaded, isLast, onNext }: Props) {
-  const guess = { low: entry.low, high: entry.high, point: entry.point };
-  const r = scoreGuess(guess, fact.answer);
+  useEffect(() => {
+    born.current = performance.now();
+    btn.current?.focus({ preventScroll: true });
+    const t = setTimeout(() => setPlaced(true), 80);
+    return () => clearTimeout(t);
+  }, []);
+
+  const domain = logDomain([guess, fact.answer], 0.3);
+  const guessPos = logPosition(guess, domain) * 100;
+  const answerPos = logPosition(fact.answer, domain) * 100;
+  const beat = crowd && crowd.n >= 5 && crowd.pctBeaten !== null ? Math.round(crowd.pctBeaten) : null;
 
   return (
-    <div className="space-y-5 animate-rise">
-      <p className="text-muted">{fact.question}</p>
-      <div>
-        <p className="num text-4xl font-bold tracking-tight sm:text-5xl">{formatNumber(fact.answer)}</p>
-        <p className="text-lg text-muted">
-          {fact.unit}
-          {fact.year ? <span className="num"> ({fact.year})</span> : null}
-        </p>
-      </div>
+    <div className="w-full">
+      <p className="fade text-[1.125rem] leading-snug text-muted">{fact.question}</p>
 
-      <p
-        className={`inline-block rounded-full px-4 py-1.5 text-sm font-bold tracking-wide ${r.hit ? 'bg-hit/15 text-hit' : 'bg-miss/15 text-miss'}`}
-        role="status"
-      >
-        {r.hit ? 'HIT' : 'MISS'}
-        <span className="sr-only">{r.hit ? ': your range contained the answer' : ': your range missed the answer'}</span>
+      <p className="num mt-8 text-[clamp(4rem,19vw,7.5rem)] leading-[0.95] tracking-[-0.02em]" aria-label={`Answer: ${formatNumber(fact.answer)}`}>
+        <span aria-hidden>{formatNumber(shownAnswer)}</span>
       </p>
 
-      <Card>
-        <RangeBar guess={guess} answer={fact.answer} hit={r.hit} />
-        <p className="num mt-2 text-sm text-muted">
-          Your range: {formatValue(entry.low, fact.unit)} to {formatValue(entry.high, fact.unit)}
-        </p>
-        <p className="mt-3">{guessSentence(guess, fact.answer)}</p>
-      </Card>
+      <p className="mono fade mt-3 text-muted">{fact.unit}</p>
 
-      <Card>
-        <dl className="num space-y-2">
-          <Row label="Range score" value={r.rangeScore} note={r.hit ? undefined : 'missed'} />
-          <Row label="Best guess score" value={r.pointScore} note={r.pointScore === null ? 'none given' : undefined} />
-          <div className="flex items-baseline justify-between border-t border-line pt-3">
-            <dt className="font-semibold">Total</dt>
-            <dd className="text-2xl font-bold">
-              {entry.score}
-              <span className="text-base font-medium text-muted"> / 100</span>
-            </dd>
-          </div>
-        </dl>
-      </Card>
-
-      {(fact.context || fact.source) && (
-        <div className="space-y-1 text-sm text-muted">
-          {fact.context && <p className="text-base text-text">{fact.context}</p>}
-          {fact.source && <p>Source: {fact.source}</p>}
+      {/* Log-scale line: your guess, then the truth. */}
+      <div className="relative mt-10 h-[84px]" aria-hidden>
+        <div className="absolute left-0 right-0 top-1/2 h-px bg-ink/70" />
+        <div
+          className="absolute top-1/2"
+          style={{
+            left: `${placed ? guessPos : 50}%`,
+            transition: 'left 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s',
+          }}
+        >
+          <span className="absolute -top-[22px] h-[22px] w-[2px] -translate-x-1/2 bg-ink" />
+          <span className="mono absolute -top-[46px] -translate-x-1/2 whitespace-nowrap text-ink">You</span>
         </div>
-      )}
-
-      <div aria-live="polite">
-        {crowd && crowd.n >= 5 ? (
-          <Card>
-            <p className="num">
-              <span className="font-semibold">{crowd.n.toLocaleString('en-US')} players:</span>{' '}
-              {crowd.pctHit !== null && <>{Math.round(crowd.pctHit)}% hit</>}
-              {crowd.medianPoint !== null && <>, median guess {formatValue(crowd.medianPoint, fact.unit)}</>}
-              {crowd.pctBeaten !== null && <>, you beat {Math.round(crowd.pctBeaten)}%</>}
-            </p>
-          </Card>
-        ) : !crowdLoaded ? (
-          <p className="text-sm text-muted">Checking what other players said...</p>
-        ) : null}
+        <div className="drop absolute top-1/2" style={{ left: `${answerPos}%`, animationDelay: `${COUNT_DELAY + COUNT_MS + 50}ms` }}>
+          <span className="absolute top-0 h-[22px] w-[3px] -translate-x-1/2 bg-accent" />
+          <span className="mono absolute top-[28px] -translate-x-1/2 whitespace-nowrap text-ink">Answer</span>
+        </div>
       </div>
 
-      <button type="button" onClick={onNext} className={`${btnPrimary} w-full`}>
-        {isLast ? 'See summary' : 'Next question'}
-      </button>
-    </div>
-  );
-}
+      <div className="mt-6 flex items-baseline justify-between gap-6">
+        <p role="status" className="rise text-[clamp(1.75rem,6.5vw,2.5rem)] leading-tight" style={{ animationDelay: '1600ms' }}>
+          {verdictLine(guess, fact.answer)}
+        </p>
+        <p className="num rise text-[clamp(2.5rem,10vw,3.75rem)] leading-none text-accent" style={{ animationDelay: '1650ms' }} aria-label={`Score: plus ${score}`}>
+          <span aria-hidden>+{shownScore}</span>
+        </p>
+      </div>
 
-function Row({ label, value, note }: { label: string; value: number | null; note?: string }) {
-  return (
-    <div className="flex items-baseline justify-between">
-      <dt className="text-muted">
-        {label}
-        {note && <span className="ml-2 text-xs">({note})</span>}
-      </dt>
-      <dd className="text-lg font-semibold">{value === null ? '-' : value}</dd>
+      <div className="fade mt-6 space-y-1 text-[1rem] leading-snug text-muted" style={{ animationDelay: '2000ms' }}>
+        {fact.context && <p>{fact.context}</p>}
+        <p className="mono">
+          {fact.source}
+          {fact.year ? `, ${fact.year}` : ''}
+        </p>
+      </div>
+      <p className="mono mt-3 min-h-[1.25rem] text-muted">
+        {beat !== null && <span className="fade">You beat {beat}% of players</span>}
+      </p>
+
+      <button
+        ref={btn}
+        type="button"
+        className="btn fade mt-8"
+        style={{ animationDelay: '1500ms' }}
+        onClick={() => {
+          if (performance.now() - born.current < 400) return;
+          onNext();
+        }}
+      >
+        {isLast ? 'Finish' : 'Next'}
+      </button>
     </div>
   );
 }

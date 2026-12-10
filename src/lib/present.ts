@@ -1,20 +1,5 @@
 // Pure presentation helpers (no React) so they can be unit-tested.
-import { factorOff, rangeCentre } from './ballpark';
-import type { Category, Guess, Verdict } from './ballpark';
-
-export const CATEGORY_LABEL: Record<Category, string> = {
-  tech: 'Tech',
-  finance: 'Money',
-  history: 'History',
-  geography: 'Geography',
-  science: 'Science',
-  culture: 'Culture',
-  everyday: 'Everyday',
-};
-
-export function categoryLabel(c: string): string {
-  return (CATEGORY_LABEL as Record<string, string>)[c] ?? c.charAt(0).toUpperCase() + c.slice(1);
-}
+import { factorOff } from './ballpark/score';
 
 export type LogDomain = { min: number; max: number };
 
@@ -40,49 +25,40 @@ export function logPosition(value: number, d: LogDomain): number {
   return Math.min(1, Math.max(0, t));
 }
 
-/** Width of a range as high/low, or null if the inputs are not a usable range. */
-export function rangeWidth(low: number, high: number): number | null {
-  if (!(low > 0) || !(high >= low) || !Number.isFinite(high)) return null;
-  return high / low;
-}
-
 export function formatFactor(f: number): string {
   if (!Number.isFinite(f)) return '-';
   return f >= 10 ? `${Math.round(f)}x` : `${(Math.round(f * 10) / 10).toFixed(1)}x`;
 }
 
-/** Max range points available for a range of this width, if it hits. */
-export function maxRangeScore(width: number): number {
-  return Math.round(100 * Math.max(0, 1 - Math.log10(width) / 3));
+/** "Spot on." / "2.3x too low." / "5x too high." */
+export function verdictLine(guess: number, answer: number): string {
+  const { factor, direction } = factorOff(guess, answer);
+  if (direction === 'exact' || factor < 1.05) return 'Spot on.';
+  const f = formatFactor(factor);
+  return `${f.replace('.0x', 'x')} too ${direction}.`;
 }
 
-export function widthHint(width: number): string {
-  if (width < 1.5) return 'Very tight. Pays well, but easy to miss.';
-  if (width < 10) return 'Wider is safer, tighter pays more.';
-  if (width < 100) return 'Fairly wide and safe. Tighter would pay more.';
-  return 'Very wide. Safe, but it will score little.';
+export function easeOutCubic(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - c, 3);
 }
 
-/** "Your best guess was 3.2x too low." */
-export function guessSentence(g: Guess, answer: number): string {
-  const est = g.point ?? rangeCentre(g.low, g.high);
-  const subject = g.point !== null ? 'Your best guess' : 'The centre of your range';
-  const { factor, direction } = factorOff(est, answer);
-  if (direction === 'exact' || factor < 1.05) return `${subject} was almost exactly right.`;
-  return `${subject} was ${formatFactor(factor)} too ${direction}.`;
+/** Value of a count-up from 0 to target after `elapsed` ms of `duration` ms. Ends exactly on target. */
+export function countValue(target: number, elapsed: number, duration: number): number {
+  if (duration <= 0 || elapsed >= duration) return target;
+  return target * easeOutCubic(elapsed / duration);
 }
 
-export function verdictText(v: Verdict, ratePct: number): string {
-  switch (v) {
-    case 'very-overconfident':
-      return `You're very overconfident: your 90% ranges only contain the truth ${ratePct}% of the time. Try making them a lot wider.`;
-    case 'overconfident':
-      return `You're overconfident: your 90% ranges only contain the truth ${ratePct}% of the time. Try widening them.`;
-    case 'well-calibrated':
-      return `You're well calibrated: your 90% ranges contain the truth ${ratePct}% of the time. That is rare. Keep tightening carefully.`;
-    case 'too-cautious':
-      return `You're too cautious: your 90% ranges contain the truth ${ratePct}% of the time. You can afford tighter ranges, which pay more.`;
-    default:
-      return '';
-  }
+export type Tone = 'good' | 'ok' | 'miss';
+
+export function scoreTone(score: number): Tone {
+  return score >= 70 ? 'good' : score >= 40 ? 'ok' : 'miss';
+}
+
+const SHARE_SQUARE: Record<Tone, string> = { good: '🟩', ok: '🟨', miss: '🟥' };
+
+export function buildShareText(key: string, scores: number[], url: string): string {
+  const total = scores.reduce((s, x) => s + x, 0);
+  const squares = scores.map((s) => SHARE_SQUARE[scoreTone(s)]).join('');
+  return `Ballpark ${key}\n${squares}\n${total}/${scores.length * 100}\n${url}`;
 }

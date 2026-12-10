@@ -1,44 +1,44 @@
 'use client';
 
 import Link from 'next/link';
-import type { HistoryEntry } from '@/lib/ballpark';
-import { Card, PracticeLink, ResultSquares, ShareButton, btnSecondary } from '@/components/ui';
+import { Squares, ShareLink } from '@/components/ui';
+import { useCountUp } from '@/components/useCountUp';
 
-export function Summary({ mode, dateKey, entries }: { mode: 'daily' | 'practice'; dateKey: string; entries: HistoryEntry[] }) {
-  const results = entries.map((e) => ({ hit: e.hit, score: e.score }));
-  const total = results.reduce((s, r) => s + r.score, 0);
-  const hits = results.filter((r) => r.hit).length;
-  const max = results.length * 100;
+export function Summary({ mode, dateKey, scores }: { mode: 'daily' | 'practice'; dateKey: string; scores: number[] }) {
+  const total = scores.reduce((s, x) => s + x, 0);
+  const shown = Math.round(useCountUp(total, 1400, 200));
 
   return (
-    <div className="space-y-6 animate-rise">
-      <div>
-        <p className="text-sm text-muted">{mode === 'daily' ? `Daily 5 · ${dateKey}` : 'Practice round'}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Round complete</h1>
+    <div className="w-full">
+      <p className="mono rise text-muted">{mode === 'daily' ? 'Today' : 'Practice'}</p>
+      <p className="num mt-4 flex items-baseline gap-4 leading-none" aria-label={`Score: ${total} out of ${scores.length * 100}`}>
+        <span aria-hidden className="text-[clamp(6rem,30vw,11rem)] tracking-[-0.03em] text-accent">
+          {shown}
+        </span>
+        <span aria-hidden className="text-[clamp(1.5rem,6vw,2.5rem)] text-muted">
+          / {scores.length * 100}
+        </span>
+      </p>
+      <div className="mt-10">
+        <Squares scores={scores} delay={500} />
       </div>
-      <Card className="space-y-4">
-        <p className="num text-5xl font-bold">
-          {total}
-          <span className="text-2xl font-medium text-muted"> / {max}</span>
-        </p>
-        <p className="num text-muted">
-          {hits} of {results.length} ranges contained the truth. Aim for about 9 in 10.
-        </p>
-        <ResultSquares results={results} />
-        {mode === 'daily' && <ShareButton dateKey={dateKey} results={results} />}
-      </Card>
-      <div className="flex flex-wrap gap-3">
-        {mode === 'practice' ? (
-          // eslint-disable-next-line @next/next/no-html-link-for-pages
-          <a href="/play?mode=practice" className={btnSecondary}>
-            Another round
-          </a>
-        ) : (
-          <PracticeLink primary />
+      <div className="fade mt-12 flex flex-wrap items-center gap-x-8 gap-y-2" style={{ animationDelay: '1300ms' }}>
+        {mode === 'daily' && (
+          <ShareLink dateKey={dateKey} scores={scores} className="btn">
+            Share
+          </ShareLink>
         )}
-        <Link href="/stats" className={btnSecondary}>
-          Your stats
-        </Link>
+        {mode === 'daily' ? (
+          <Link href="/play?mode=practice" className="link">
+            Play more
+          </Link>
+        ) : (
+          // Full navigation so a fresh round is dealt.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a href="/play?mode=practice" className="btn">
+            Play more
+          </a>
+        )}
       </div>
     </div>
   );

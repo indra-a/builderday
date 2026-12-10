@@ -1,41 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import Link from "next/link";
+import { DM_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const serif = Instrument_Serif({ variable: "--font-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
+const mono = DM_Mono({ variable: "--font-mono", subsets: ["latin"], weight: ["400"] });
 
 export const metadata: Metadata = {
-  title: "Ballpark: how well do you know what you don't know?",
-  description:
-    "A daily estimation game. Give a 90% confidence range for five surprising facts and find out how well calibrated you really are.",
+  title: "Ballpark",
+  description: "Can you guess?",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0d0f14",
+  themeColor: "#f5f1e8",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-sans">
-        <header className="mx-auto flex w-full max-w-[540px] items-center justify-between px-5 pt-5">
-          <Link href="/" className="-ml-2 flex min-h-11 items-center px-2 text-xl font-bold tracking-tight">
-            Ballpark
-          </Link>
-          <nav aria-label="Main" className="flex gap-1">
-            <Link href="/play?mode=practice" className="flex min-h-11 items-center rounded-lg px-3 text-sm text-muted hover:text-text">
-              Practice
-            </Link>
-            <Link href="/stats" className="-mr-2 flex min-h-11 items-center rounded-lg px-3 text-sm text-muted hover:text-text">
-              Stats
-            </Link>
-          </nav>
-        </header>
-        <main className="mx-auto w-full max-w-[540px] flex-1 px-5 pb-16 pt-6">{children}</main>
-      </body>
+    <html lang="en" className={`${serif.variable} ${mono.variable} h-full`}>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }
