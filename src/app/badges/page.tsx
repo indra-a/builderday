@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
 import { getBadgesView } from "../worlds/data";
 
-export default async function BadgesPage() {
+async function BadgesContent() {
   const badges = await getBadgesView();
   const earned = badges.filter((b) => b.earned).length;
   return (
@@ -23,5 +24,13 @@ export default async function BadgesPage() {
         ))}
       </div>
     </main>
+  );
+}
+
+export default function BadgesPage() {
+  return (
+    <Suspense fallback={<main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your badges…</main>}>
+      <BadgesContent />
+    </Suspense>
   );
 }

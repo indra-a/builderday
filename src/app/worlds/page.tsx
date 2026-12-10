@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Avatar, MissionNode, WorldCard, XpBar } from "@/components/ui";
 import { getWorldsView } from "./data";
 
-export default async function WorldsPage() {
+async function WorldsContent() {
   const { profile, worlds } = await getWorldsView();
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-10 pt-4">
@@ -50,5 +51,13 @@ export default async function WorldsPage() {
         ))}
       </div>
     </main>
+  );
+}
+
+export default function WorldsPage() {
+  return (
+    <Suspense fallback={<main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 text-xl font-black">Loading your worlds…</main>}>
+      <WorldsContent />
+    </Suspense>
   );
 }
