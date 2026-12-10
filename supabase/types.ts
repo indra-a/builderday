@@ -48,9 +48,35 @@ export type Database = {
         Update: Partial<Database['public']['Tables']['user_badges']['Insert']>;
         Relationships: [];
       };
+      facts: {
+        Row: {
+          id: string; category: 'tech' | 'finance' | 'history' | 'geography' | 'science' | 'culture' | 'everyday';
+          question: string; unit: string; answer: number; year: number | null; source: string; context: string | null; difficulty: number;
+        };
+        Insert: {
+          id: string; category: 'tech' | 'finance' | 'history' | 'geography' | 'science' | 'culture' | 'everyday';
+          question: string; unit: string; answer: number; year?: number | null; source: string; context?: string | null; difficulty?: number;
+        };
+        Update: Partial<Database['public']['Tables']['facts']['Insert']>;
+        Relationships: [];
+      };
+      guesses: {
+        Row: { id: string; fact_id: string; device_id: string; low: number; high: number; point: number | null; score: number; hit: boolean; created_at: string };
+        Insert: { id?: string; fact_id: string; device_id: string; low: number; high: number; point?: number | null; score: number; hit: boolean; created_at?: string };
+        Update: Partial<Database['public']['Tables']['guesses']['Insert']>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      fact_crowd_stats: {
+        Args: { p_fact_id: string; p_score: number };
+        Returns: {
+          n: number; median_point: number | null; median_low: number | null; median_high: number | null;
+          pct_hit: number | null; pct_beaten: number | null;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
